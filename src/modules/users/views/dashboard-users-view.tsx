@@ -22,6 +22,8 @@ import {
 } from "@/modules/users/server/user-invitations.actions";
 import { CreateUserInvitationForm } from "@/modules/users/components/create-user-invitation-form";
 import { UserDeleteButton } from "@/modules/users/components/user-delete-button";
+import { UserDetailsDialog } from "@/modules/users/components/user-details-dialog";
+import { UserEmailDialog } from "@/modules/users/components/user-email-dialog";
 import { listAssignableRoles } from "@/modules/roles/server/role.repository";
 
 function formatDate(date: Date | null) {
@@ -94,7 +96,7 @@ export async function DashboardUsersView({
       content: (
         <TableRow key={user.id}>
           <TableCell>
-            <div className="min-w-0 font-medium">{user.name || "-"}</div>
+            <UserDetailsDialog userId={user.id} name={user.name} email={user.email} />
             <div className="mt-1 break-all text-xs text-muted-foreground">
               {user.email}
             </div>
@@ -225,6 +227,7 @@ export async function DashboardUsersView({
         </h2>
         <DashboardSearchableTable
           searchId="users-search"
+          toolbar={actorPermissionSet.has("mailing.send") ? <UserEmailDialog users={users.map(({ id, name, email, role, accessRole }) => ({ id, name, email, role: accessRole?.baseRole ?? role }))} /> : undefined}
           searchPlaceholder="Buscar por nombre o email"
           header={
             <TableHeader>

@@ -84,6 +84,34 @@ La imagen generada y el JSON deben incluirse juntos en el despliegue. No se rege
 
 Para renovar las fotos, ejecutar el generador y desplegar los cambios. Cada imagen tiene una URL basada en su contenido; las anteriores se conservan para enlaces que ya estén en caché. WhatsApp decide el formato final de la tarjeta y puede conservar vistas previas antiguas, por lo que no se garantiza una actualización inmediata de enlaces ya compartidos. `APP_URL` (o, en su defecto, `BETTER_AUTH_URL`) debe apuntar al dominio público HTTPS en producción, accesible sin autenticación.
 
+## Enviar emails a usuarios
+
+En **Usuarios creados**, el botón **Enviar email** aparece junto al buscador para quienes tienen `users.view` y `mailing.send`. Permite buscar y seleccionar uno o varios usuarios, escribir un asunto (hasta 200 caracteres) y un mensaje de texto (hasta 10.000), revisar destinatarios y contenido y confirmar el envío. Cerrar o volver a editar no envía correos. Los botones **Todos**, **Docentes** y **Familias** agregan grupos completos a la selección, sin duplicados e independientemente del buscador. Docentes incluye los roles base docente, administrador docente y docente de psicopedagogía; Familias incluye las cuentas con rol base familia. Se pueden combinar grupos, desmarcar usuarios individuales o limpiar la selección. Seleccionar todos no queda limitado a 50 usuarios: el envío se procesa en lotes de hasta 50, con confirmación única y correos individuales.
+
+Los destinatarios se resuelven nuevamente en el servidor y reciben correos individuales, sin exponer las otras direcciones. Se utiliza la configuración existente de Resend (`RESEND_API_KEY` y `MAIL_FROM`) y el historial de **Emails**. “Aceptado por el proveedor” no garantiza entrega en la bandeja de entrada. Ante un fallo parcial, los destinatarios aceptados se quitan de la selección; si no se pudo confirmar el resultado, revisá el historial antes de reintentar para evitar duplicados. No se envían invitaciones ni se modifican cuentas al enviar el email.
+
+### Botón opcional y actualización de teléfono
+
+El formulario permite agregar un **botón opcional** con texto configurable (1 a 80 caracteres) y uno de estos destinos: **Mis datos (actualizar teléfono)** o **Inicio de Koru**. Elegí **Sin botón** para enviar solo texto. El paso de revisión muestra el texto y el destino. El servidor solo admite esos destinos de Koru y genera el enlace absoluto con `APP_URL` (o `BETTER_AUTH_URL`); no acepta direcciones externas ni IDs de destinatarios en el enlace.
+
+**Mis datos** abre `/mis-datos`, disponible para cualquier cuenta autenticada, sin depender de permisos administrativos ni de una familia asignada. Muestra el nombre y email de la cuenta que inició sesión y permite actualizar su teléfono móvil con el mismo formato internacional de las altas. Si no hay sesión, se solicita el login y se conserva el destino tanto para contraseña como para Google. El enlace no inicia sesión ni identifica automáticamente al destinatario del email: si ingresás con otra cuenta, ves los datos de esa otra cuenta. La edición siempre usa la identidad de la sesión real, incluso cuando está activo el modo de vista de desarrollo. No permite cambiar nombre, email, rol ni los datos de otra persona.
+
+## Teléfono móvil de usuario
+
+Las cuentas nuevas requieren **Teléfono móvil** al aceptar la invitación por correo o Google. Se pide formato internacional con código de país: `+52 55 1234 5678` se guarda como `+525512345678`. Se aceptan espacios, guiones y paréntesis; no se infiere el país ni se admiten extensiones. La validación de formato no verifica titularidad, tipo de línea ni disponibilidad en WhatsApp.
+
+La migración `20261204120000_user_mobile_phone` agrega `User.phone` nullable: las cuentas existentes quedan en `NULL` y conservan su acceso. No se copian teléfonos de admisiones, docentes o tutores. Los formularios que solo envían invitaciones no crean cuentas; el móvil se solicita al crear la cuenta durante la aceptación. La conexión con WhatsApp es futura y no está implementada. La migración debe aplicarse antes de desplegar el código; este cambio no la ejecuta en producción.
+
+Spec: [Mobile phone on user accounts](odd/specs/user-phone.md). Pruebas: `node --test tests/integration/user-mobile-phone.test.mjs`.
+
+## Ficha de usuario en el dashboard
+
+En `/dashboard/users`, el nombre de cada usuario abre una ficha de solo lectura sin salir de la tabla. La ficha muestra avatar, nombre, email, teléfono móvil (o **No informado**), rol, fecha de alta y familia asociada cuando existe. Los datos se consultan al abrir y requieren el permiso `users.view` en el servidor. No permite editar datos ni modifica las acciones de rol, eliminación o invitaciones.
+
+El diálogo aparece centrado en escritorio y como panel inferior en móvil. Incluye estados de carga, error con reintento y usuario no disponible.
+
+Pruebas: `node --test tests/integration/user-details.test.mjs tests/integration/user-details-dialog.test.mjs`.
+
 ## Avatar de usuario
 
 Al registrarse con Google, Better Auth guarda la foto del perfil en `User.image`. La navegación pública y los dashboards muestran esa imagen; si no existe o no carga, conservan las iniciales como respaldo. No se descargan copias de la foto ni se agregan permisos de Google.

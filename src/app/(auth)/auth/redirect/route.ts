@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { legacyRolePermissions } from "@/modules/auth/permissions/permission-catalog";
 import { GOOGLE_INVITATION_COOKIE } from "@/modules/auth/lib/google-invitation-flow";
+import { GOOGLE_PHONE_COOKIE } from "@/modules/auth/lib/google-phone-proof";
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -30,8 +31,13 @@ export async function GET(request: Request) {
         ? false
         : legacyRolePermissions[user.role].includes("dashboard.access")
     : false;
-  const destination = canAccessDashboard ? "/dashboard" : user ? "/family-dashboard" : "/sign-in";
+  // Only the self-service destination is allowed here; it never carries a user ID.
+  const returnTo = new URL(request.url).searchParams.get("returnTo");
+  const destination = user && returnTo === "/mis-datos"
+    ? "/mis-datos"
+    : canAccessDashboard ? "/dashboard" : user ? "/family-dashboard" : "/sign-in";
   const response = NextResponse.redirect(new URL(destination, request.url));
   response.cookies.delete(GOOGLE_INVITATION_COOKIE);
+  response.cookies.delete(GOOGLE_PHONE_COOKIE);
   return response;
 }

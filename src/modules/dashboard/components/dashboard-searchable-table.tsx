@@ -21,6 +21,7 @@ type DashboardSearchableTableProps = {
   emptyMessage: string;
   noResultsMessage?: string;
   tableClassName?: string;
+  toolbar?: ReactNode;
 };
 
 // Rows may be server-rendered slots: forms and server actions stay owned by the
@@ -34,6 +35,7 @@ export function DashboardSearchableTable({
   emptyMessage,
   noResultsMessage = "No encontramos resultados para esta búsqueda.",
   tableClassName,
+  toolbar,
 }: DashboardSearchableTableProps) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
@@ -55,6 +57,7 @@ export function DashboardSearchableTable({
             className="min-w-0"
           />
         </div>
+        {toolbar}
       </div>
       <Card size="sm" className="min-w-0 bg-white">
         <CardContent className="min-w-0">
