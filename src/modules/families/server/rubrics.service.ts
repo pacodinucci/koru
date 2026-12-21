@@ -88,7 +88,7 @@ function parseIdentity(input: AssignmentIdentity) {
   return { familyId: parseRubricId(input.familyId), studentId: parseRubricId(input.studentId), assignmentId: parseRubricId(input.assignmentId) };
 }
 
-async function editableAssignment(tx: Prisma.TransactionClient, identity: AssignmentIdentity, allowPayments = false) {
+async function editableAssignment(tx: Prisma.TransactionClient, identity: AssignmentIdentity, allowPayments = false, allowFrozenDeletion = false) {
   await requireStudent(tx, identity.familyId, identity.studentId);
   const schedule = await tx.eventualChargeSchedule.findUnique({ where: { id: identity.assignmentId } });
   if (!schedule || schedule.familyId !== identity.familyId || schedule.studentId !== identity.studentId || !schedule.rubricId || schedule.cancelledFrom || schedule.isBase || schedule.eventualChargeItemId) {
@@ -103,11 +103,23 @@ async function editableAssignment(tx: Prisma.TransactionClient, identity: Assign
   const protectedEntries = entries.filter(entry => entry.allocationsAsCharge.length > 0);
   // After a paid-only edit, the schedule total is the actual mixed total, not
   // the nominal discounted total. Unpaid rows still follow the nominal terms.
-  const nominalNet = protectedEntries.length && schedule.grossAmount !== null && schedule.discountPercent !== null
+  const nominalNet = (protectedEntries.length || allowFrozenDeletion) && schedule.grossAmount !== null && schedule.discountPercent !== null
     ? calculatePlanDiscount(schedule.grossAmount.toString(), schedule.discountPercent.toString()).netAmount
     : schedule.totalAmount.toString();
   const amounts = splitInstallmentAmounts(nominalNet, schedule.installmentCount);
   const gross = schedule.grossAmount === null ? null : splitInstallmentAmounts(schedule.grossAmount.toString(), schedule.installmentCount);
+  // Paid-only discount edits materialize every installment before storing a
+  // mixed total. Once allocations are removed, deletion can recognize that
+  // frozen snapshot by its complete slots, gross splits and accounting totals,
+  // without repricing a single historical charge or relaxing ordinary edits.
+  const frozenDeletion = allowFrozenDeletion && !protectedEntries.length && gross !== null
+    && schedule.discountPercent !== null && schedule.discountAmount !== null
+    && entries.length === schedule.installmentCount
+    && new Set(entries.map(entry => entry.installmentNumber)).size === schedule.installmentCount
+    && entries.some(entry => entry.installmentNumber !== null
+      && !new Prisma.Decimal(entry.amount).equals(amounts[entry.installmentNumber - 1] ?? "-1"))
+    && entries.reduce((sum, entry) => sum.plus(entry.amount), new Prisma.Decimal(0)).equals(schedule.totalAmount)
+    && new Prisma.Decimal(schedule.grossAmount!).minus(schedule.totalAmount).equals(schedule.discountAmount);
   const unsafe = entries.some(entry => {
     const number = entry.installmentNumber;
     if ((!allowPayments && entry.allocationsAsCharge.length) || entry.allocationsAsCredit.length || entry.type !== "EVENTUAL_CHARGE"
@@ -117,6 +129,13 @@ async function editableAssignment(tx: Prisma.TransactionClient, identity: Assign
     // voided-payment history. Their amounts need not match today's discount.
     if (allowPayments && entry.allocationsAsCharge.length) return false;
     const index = number - 1;
+    if (frozenDeletion) {
+      const amount = new Prisma.Decimal(entry.amount);
+      return entry.grossAmount === null || entry.discountAmount === null
+        || !new Prisma.Decimal(entry.grossAmount).equals(gross![index])
+        || amount.isNegative() || amount.greaterThan(gross![index])
+        || !new Prisma.Decimal(entry.discountAmount).equals(new Prisma.Decimal(gross![index]).minus(amount));
+    }
     if (!new Prisma.Decimal(entry.amount).equals(amounts[index])) return true;
     if (gross) {
       return entry.grossAmount === null || entry.discountAmount === null
@@ -202,11 +221,44 @@ export async function updateStudentRubricAssignment(input: AssignmentInput & { a
   });
 }
 
+/** Remove only a PAYMENT allocation; condonaciones are intentionally unsupported. */
+export async function removeStudentRubricAllocation(input: AssignmentIdentity & { allocationId: string }, createdById: string) {
+  const identity = parseIdentity(input);
+  const allocationId = parseRubricId(input.allocationId);
+  parseRubricId(createdById);
+  return assignmentTransaction(identity.familyId, async tx => {
+    await requireStudent(tx, identity.familyId, identity.studentId);
+    const schedule = await tx.eventualChargeSchedule.findUnique({ where: { id: identity.assignmentId } });
+    if (!schedule || schedule.familyId !== identity.familyId || schedule.studentId !== identity.studentId
+      || !schedule.rubricId || schedule.cancelledFrom || schedule.isBase || schedule.eventualChargeItemId) {
+      throw new BillingRubricInputError(assignmentMessage);
+    }
+    const allocation = await tx.familyPaymentAllocation.findUnique({ where: { id: allocationId }, include: {
+      chargeEntry: true, creditEntry: { include: { payment: true } },
+    } });
+    const charge = allocation?.chargeEntry;
+    const credit = allocation?.creditEntry;
+    const payment = credit?.payment;
+    if (!allocation || !charge || charge.familyId !== identity.familyId
+      || charge.eventualChargeScheduleId !== schedule.id || charge.type !== "EVENTUAL_CHARGE"
+      || charge.paymentId !== null || charge.billingPeriod !== null || charge.eventualChargeItemId !== null
+      || charge.installmentNumber === null || !Number.isInteger(charge.installmentNumber)
+      || charge.installmentNumber < 1 || charge.installmentNumber > schedule.installmentCount
+      || !credit || credit.familyId !== identity.familyId || credit.type !== "PAYMENT"
+      || !payment || payment.familyId !== identity.familyId || credit.paymentId !== payment.id
+      || (payment.status !== "REGISTERED" && payment.status !== "VOIDED")) {
+      throw new BillingRubricInputError("No encontramos una imputación de pago válida para este rubro. Las condonaciones no se pueden quitar desde aquí.");
+    }
+    // Voided history can be detached too, but never reactivates its credit.
+    return tx.familyPaymentAllocation.delete({ where: { id: allocation.id } });
+  });
+}
+
 export async function deleteStudentRubricAssignment(input: AssignmentIdentity, createdById: string) {
   const identity = parseIdentity(input);
   parseRubricId(createdById);
   return assignmentTransaction(identity.familyId, async tx => {
-    const { schedule, entryIds } = await editableAssignment(tx, identity);
+    const { schedule, entryIds } = await editableAssignment(tx, identity, false, true);
     await tx.familyAccountEntry.deleteMany({ where: { id: { in: entryIds } } });
     return tx.eventualChargeSchedule.delete({ where: { id: schedule.id } });
   });

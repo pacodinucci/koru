@@ -6,12 +6,18 @@ import test from "node:test";
 import ts from "typescript";
 import { Prisma } from "@prisma/client";
 
+// Assignment services use the clock for the 25th-day accrual boundary. Keep
+// their fixture at that boundary rather than depending on the host calendar.
+class FixtureDate extends Date {
+  constructor(...args) { super(...(args.length ? args : ["2026-10-25T12:00:00Z"])); }
+  static now() { return new Date("2026-10-25T12:00:00Z").getTime(); }
+}
 const require = createRequire(import.meta.url);
 const source = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 function load(path, mocks, globals = {}) {
   const compiled = ts.transpileModule(source(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  vm.runInNewContext(compiled, { exports, Date, process, ...globals, require: name => name in mocks ? mocks[name] : require(name) });
+  vm.runInNewContext(compiled, { exports, Date: FixtureDate, process, ...globals, require: name => name in mocks ? mocks[name] : require(name) });
   return exports;
 }
 const now = new Date("2026-10-07T12:00:00Z");
@@ -54,6 +60,22 @@ async function setup({ inactive = false, foreign = false, failCharges = false, t
         let count = 0;
         for (const e of data) if (!entries.some(x => x.eventualChargeScheduleId === e.eventualChargeScheduleId && x.installmentNumber === e.installmentNumber)) { entries.push({ id: `entry${++next}`, paymentId: null, billingPeriod: null, ...e }); count++; }
         return { count };
+      },
+    },
+    familyPaymentAllocation: {
+      findUnique: async ({ where }) => {
+        for (const charge of entries) {
+          const allocation = charge.allocationsAsCharge?.find(a => a.id === where.id);
+          if (allocation) return { ...allocation, chargeEntry: charge };
+        }
+        return null;
+      },
+      delete: async ({ where }) => {
+        for (const charge of entries) {
+          const allocation = charge.allocationsAsCharge?.find(a => a.id === where.id);
+          if (allocation) { charge.allocationsAsCharge = charge.allocationsAsCharge.filter(a => a.id !== where.id); return allocation; }
+        }
+        throw new Error("allocation_not_found");
       },
     },
     $queryRaw: async (strings, ...values) => { assert.match(strings.join("?"), /^SELECT 1 FROM pg_advisory_xact_lock\(hashtext\(\?\)\)/); assert.deepEqual(values, ["family"]); events.push("lock"); },
@@ -690,6 +712,26 @@ test("assignment failures retain server diagnostics without exposing internals t
     await actions.assignRubricToStudentAction({ message: null }, form);
     if (environment !== "development") assert.deepEqual(JSON.parse(JSON.stringify(logs[1][1])), { code: "UNKNOWN" });
     assert.deepEqual(paths, []);
+  }
+});
+
+test("paid-only discount edits can be deleted after exact allocation removal without repricing historical charges", async () => {
+  for (const [amount, discountPercent] of [["120000", "10"], ["0.03", "100"]]) {
+    const f = await setup();
+    await f.service.updateBillingRubric({ rubricId: "rubric", name: "Materiales", amount });
+    const a = await assigned(f);
+    const charge = f.entries[0];
+    f.amendEntry(charge.id, { allocationsAsCharge: [{ id: "allocation", amount: "0.01", creditEntry: {
+      id: "credit", familyId: "family", type: "PAYMENT", paymentId: "payment",
+      payment: { id: "payment", familyId: "family", status: "REGISTERED" },
+    } }] });
+    await f.service.updateStudentRubricAssignment(editing(f, a, { discountPercent }), "admin");
+    const frozen = f.entries.map(({ allocationsAsCharge, ...entry }) => ({ ...entry }));
+    await f.service.removeStudentRubricAllocation({ familyId: "family", studentId: "student", assignmentId: a.id, allocationId: "allocation" }, "admin");
+    assert.deepEqual(f.entries.map(({ allocationsAsCharge, ...entry }) => ({ ...entry })), frozen);
+    await f.service.deleteStudentRubricAssignment({ familyId: "family", studentId: "student", assignmentId: a.id }, "admin");
+    assert.deepEqual(f.entries, []);
+    assert.equal((await f.repository.listStudentRubricAssignments("family")).length, 0);
   }
 });
 

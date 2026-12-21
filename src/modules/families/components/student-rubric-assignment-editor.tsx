@@ -15,10 +15,10 @@ import {
 } from "@/modules/families/components/student-rubric-assignment-form";
 import { deleteStudentRubricAssignmentAction, updateStudentRubricAssignmentAction } from "@/modules/families/server/rubrics.actions";
 
-type EditorProps = StudentRubricAssignmentProps & { assignment: StudentRubricAssignment };
+type EditorProps = StudentRubricAssignmentProps & { assignment: StudentRubricAssignment; canDelete?: boolean };
 const initialState = { message: null as string | null };
 
-function AssignmentEditorDialog({ familyId, studentId, assignment, rubrics, onClose }: EditorProps & { onClose: () => void }) {
+function AssignmentEditorDialog({ familyId, studentId, assignment, rubrics, canDelete = true, onClose }: EditorProps & { onClose: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [updateState, updateAction, updating] = useActionState(updateStudentRubricAssignmentAction, initialState);
@@ -49,7 +49,7 @@ function AssignmentEditorDialog({ familyId, studentId, assignment, rubrics, onCl
               <StudentRubricAssignmentFields rubrics={rubrics} assignment={assignment} pending={pending} disabled={confirmDelete} submitLabel="Guardar cambios" />
               {updateState.message ? <p role="alert" className="text-sm text-slate-700">{updateState.message}</p> : null}
             </form>
-            <div className="space-y-3 border-t border-slate-200 pt-4">
+            {canDelete ? <div className="space-y-3 border-t border-slate-200 pt-4">
               {confirmDelete ? <form action={deleteAction} aria-label="Eliminar rubro del alumno" aria-busy={pending} className="space-y-3">
                 {identifiers}
                 <p className="text-sm text-slate-700">¿Eliminar {assignment.itemName} de este alumno? Se quitarán su programación y los cargos asociados impagos. No se elimina el rubro del catálogo ni se modifican otros rubros.</p>
@@ -59,7 +59,7 @@ function AssignmentEditorDialog({ familyId, studentId, assignment, rubrics, onCl
                 </fieldset>
               </form> : <Button type="button" variant="destructive" disabled={pending} onClick={() => setConfirmDelete(true)}>Eliminar rubro</Button>}
               {deleteState.message ? <p role="alert" className="text-sm text-slate-700">{deleteState.message}</p> : null}
-            </div>
+            </div> : null}
           </> : null}
         </ResponsiveDialogBody>
       </ResponsiveDialogContent>

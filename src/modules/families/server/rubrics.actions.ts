@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/modules/auth/server/auth-guards";
 import { BillingRubricInputError } from "@/modules/families/lib/billing-rubrics";
-import { createBillingRubric, updateBillingRubric, assignRubricToStudent, updateStudentRubricAssignment, deleteStudentRubricAssignment } from "@/modules/families/server/rubrics.service";
+import { createBillingRubric, updateBillingRubric, assignRubricToStudent, updateStudentRubricAssignment, deleteStudentRubricAssignment, removeStudentRubricAllocation } from "@/modules/families/server/rubrics.service";
 
 type RubricActionState = { message: string | null; success?: boolean };
 
@@ -89,12 +89,25 @@ export async function updateStudentRubricAssignmentAction(_previousState: Rubric
   } catch (error) { return { message: errorMessage(error) }; }
 }
 
+export async function removeStudentRubricAllocationAction(_previousState: RubricActionState, formData: FormData): Promise<RubricActionState> {
+  const admin = await requirePermission("families.payments");
+  try {
+    const familyId = field(formData, "familyId");
+    await removeStudentRubricAllocation({
+      familyId, studentId: field(formData, "studentId"), assignmentId: field(formData, "assignmentId"),
+      allocationId: field(formData, "allocationId"),
+    }, admin.id);
+    revalidateRubrics(familyId);
+    return { message: "Imputación eliminada. El pago y sus otras imputaciones se conservaron.", success: true };
+  } catch (error) { return { message: errorMessage(error), success: false }; }
+}
+
 export async function deleteStudentRubricAssignmentAction(_previousState: RubricActionState, formData: FormData): Promise<RubricActionState> {
   const admin = await requirePermission("families.manage");
   try {
     const familyId = field(formData, "familyId");
     await deleteStudentRubricAssignment({ familyId, studentId: field(formData, "studentId"), assignmentId: field(formData, "assignmentId") }, admin.id);
     revalidateRubrics(familyId);
-    return { message: "Rubro eliminado. Se quitaron únicamente sus cargos impagos." };
-  } catch (error) { return { message: errorMessage(error) }; }
+    return { message: "Rubro eliminado. Se quitaron únicamente sus cargos impagos.", success: true };
+  } catch (error) { return { message: errorMessage(error), success: false }; }
 }

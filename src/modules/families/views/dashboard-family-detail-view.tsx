@@ -11,6 +11,7 @@ import { FamilyResponsiblesList } from "@/modules/families/components/family-res
 import { buildFamilyResponsibles } from "@/modules/families/lib/family-responsibles";
 import { StudentRubricAssignmentForm } from "@/modules/families/components/student-rubric-assignment-form";
 import { StudentRubricAssignmentEditor } from "@/modules/families/components/student-rubric-assignment-editor";
+import { StudentRubricDetailDialog } from "@/modules/families/components/student-rubric-detail-dialog";
 import { buildFamilyFinancialSummary } from "@/modules/families/lib/family-financial-summary";
 import { getFamilyFinancialRecord } from "@/modules/families/server/family-financial.repository";
 import { listBillingRubricsForAdmin, listStudentRubricAssignments } from "@/modules/families/server/rubrics.repository";
@@ -84,25 +85,36 @@ export async function DashboardFamilyDetailView({ familyId, canManageFamily, can
               <AccordionContent className="h-auto space-y-3 pt-3 pb-0 [&_a]:no-underline [&_p:not(:last-child)]:mb-0">
               {studentAssignments.length ? (
                 <ul className="space-y-2">
-                  {studentAssignments.map((assignment) => (
-                    <li key={assignment.id} className="rounded-md bg-slate-50 p-3 text-sm">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-medium">{assignment.itemName}</p>
-                        {canManageFamily && assignment.rubricId ? <StudentRubricAssignmentEditor familyId={family.id} studentId={student.id} rubrics={rubricOptions} assignment={{
-                          id: assignment.id,
-                          rubricId: assignment.rubricId,
-                          itemName: assignment.itemName,
-                          grossAmount: (assignment.grossAmount ?? assignment.totalAmount).toString(),
-                          discountPercent: assignment.discountPercent?.toString() ?? "0",
-                          installmentCount: assignment.installmentCount,
-                          startPeriod: assignment.startPeriod.toISOString(),
-                        }} /> : null}
-                      </div>
-                      <p className="text-slate-600">Bruto: {currency((assignment.grossAmount ?? assignment.totalAmount).toString())} · Descuento ({assignment.discountPercent?.toString() ?? "0"}%): {currency(assignment.discountAmount?.toString() ?? "0")} · Neto: {currency(assignment.totalAmount.toString())}</p>
-                      <p className="text-slate-600">{assignment.installmentCount} {assignment.installmentCount === 1 ? "cuota" : "cuotas"} · {assignment.installmentCount === 1 ? "Mes de imputación" : "Desde"} {new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(assignment.startPeriod)}</p>
-                      {assignment.cancelledFrom ? <p className="text-slate-600">Cancelado desde {new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(assignment.cancelledFrom)}</p> : null}
-                    </li>
-                  ))}
+                  {studentAssignments.map((assignment) => {
+                    const snapshot = {
+                      id: assignment.id, rubricId: assignment.rubricId, itemName: assignment.itemName,
+                      grossAmount: (assignment.grossAmount ?? assignment.totalAmount).toString(),
+                      discountAmount: assignment.discountAmount?.toString() ?? "0",
+                      discountPercent: assignment.discountPercent?.toString() ?? "0",
+                      totalAmount: assignment.totalAmount.toString(), installmentCount: assignment.installmentCount,
+                      startPeriod: assignment.startPeriod.toISOString(), cancelledFrom: assignment.cancelledFrom?.toISOString() ?? null,
+                      isBase: assignment.isBase, isLegacy: Boolean(assignment.eventualChargeItemId),
+                    };
+                    const allocations = (assignment.accountEntries ?? []).flatMap(entry => entry.allocationsAsCharge.map(allocation => ({
+                      id: allocation.id, amount: allocation.amount.toString(), installmentNumber: entry.installmentNumber,
+                      creditType: allocation.creditEntry.type,
+                      payment: allocation.creditEntry.payment ? {
+                        id: allocation.creditEntry.payment.id, amount: allocation.creditEntry.payment.amount.toString(),
+                        method: allocation.creditEntry.payment.method, reference: allocation.creditEntry.payment.reference,
+                        status: allocation.creditEntry.payment.status, paidAt: allocation.creditEntry.payment.paidAt.toISOString(),
+                        voidReason: allocation.creditEntry.payment.voidReason,
+                      } : null,
+                    })));
+                    return <li key={assignment.id} className="flex items-start gap-2 rounded-md bg-slate-50 text-sm">
+                      <StudentRubricDetailDialog familyId={family.id} studentId={student.id} assignment={snapshot} allocations={allocations} canManageFamily={canManageFamily} canManagePayments={canManagePayments}>
+                        <span className="block font-medium">{assignment.itemName}</span>
+                        <span className="block text-slate-600">Bruto: {currency(snapshot.grossAmount)} · Descuento ({snapshot.discountPercent}%): {currency(snapshot.discountAmount)} · Neto: {currency(snapshot.totalAmount)}</span>
+                        <span className="block text-slate-600">{assignment.installmentCount} {assignment.installmentCount === 1 ? "cuota" : "cuotas"} · {assignment.installmentCount === 1 ? "Mes de imputación" : "Desde"} {new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(assignment.startPeriod)}</span>
+                        {assignment.cancelledFrom ? <span className="block text-slate-600">Cancelado desde {new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(assignment.cancelledFrom)}</span> : null}
+                      </StudentRubricDetailDialog>
+                      {canManageFamily && assignment.rubricId && !assignment.isBase && !assignment.eventualChargeItemId && !assignment.cancelledFrom ? <div className="p-2"><StudentRubricAssignmentEditor familyId={family.id} studentId={student.id} rubrics={rubricOptions} canDelete={allocations.length === 0} assignment={{ ...snapshot, rubricId: assignment.rubricId }} /></div> : null}
+                    </li>;
+                  })}
                 </ul>
               ) : <p className="text-sm text-slate-600">Todavía no tiene rubros asignados.</p>}
               {canManageFamily ? <StudentRubricAssignmentForm familyId={family.id} studentId={student.id} rubrics={rubricOptions} /> : null}

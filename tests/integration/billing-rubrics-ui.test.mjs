@@ -23,7 +23,7 @@ const assignments = [
 ];
 
 // Executes real public components and callbacks with deterministic hooks, not a browser or database.
-function harness({ rubrics = [rubric, inactive], records = assignments, schedules = [], pending = false, message = null, response = "Respuesta del servidor", success = false, defer = false } = {}) {
+export function harness({ rubrics = [rubric, inactive], records = assignments, schedules = [], pending = false, message = null, response = "Respuesta del servidor", success = false, defer = false } = {}) {
   const cache = new Map();
   const slots = new Map();
   const calls = [];
@@ -54,7 +54,7 @@ function harness({ rubrics = [rubric, inactive], records = assignments, schedule
   const action = (name) => async (previousState, data) => {
     calls.push({ name, previousState, fields: Object.fromEntries(data) });
     if (defer) await new Promise((resolve) => { release = resolve; });
-    return name === "assign" ? { message: response, success } : { message: response };
+    return name === "assign" || name === "unlink" ? { message: response, success } : { message: response };
   };
   const pass = ({ children }) => React.createElement("div", null, children);
   function load(path) {
@@ -70,7 +70,7 @@ function harness({ rubrics = [rubric, inactive], records = assignments, schedule
         if (id === "react") return hooks;
         if (id === "react/jsx-runtime") return require(id);
         if (id === "next/link") return { __esModule: true, default: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) };
-        if (id === "next/navigation") return { notFound() { throw new Error("not_found"); }, redirect(href) { throw new Error(`redirect:${href}`); } };
+        if (id === "next/navigation") return { notFound() { throw new Error("not_found"); }, redirect(href) { throw new Error(`redirect:${href}`); }, useRouter: () => ({ refresh: () => calls.push({ name: "refresh" }) }) };
         if (id.endsWith("ui/input")) return { Input: (props) => React.createElement("input", props) };
         if (id.endsWith("ui/button")) return { Button: ({ children, nativeButton, render, ...props }) => render ? React.cloneElement(render, props, children) : React.createElement("button", props, children) };
         if (id.endsWith("ui/card")) return { Card: pass, CardHeader: pass, CardTitle: pass, CardContent: pass };
@@ -92,7 +92,7 @@ function harness({ rubrics = [rubric, inactive], records = assignments, schedule
         if (id.endsWith("server/families.actions")) return { assignPlanToStudentAction: action("legacy") };
         if (id.endsWith("server/families.repository")) return { listPlansForAdmin: async () => [] };
         if (id.endsWith("lib/annual-plan")) return { BILLING_MONTHS: ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"] };
-        if (id.endsWith("server/rubrics.actions")) return { createBillingRubricAction: action("create"), updateBillingRubricAction: action("update"), assignRubricToStudentAction: action("assign"), updateStudentRubricAssignmentAction: action("editAssignment"), deleteStudentRubricAssignmentAction: action("deleteAssignment") };
+        if (id.endsWith("server/rubrics.actions")) return { createBillingRubricAction: action("create"), updateBillingRubricAction: action("update"), assignRubricToStudentAction: action("assign"), updateStudentRubricAssignmentAction: action("editAssignment"), deleteStudentRubricAssignmentAction: action("deleteAssignment"), removeStudentRubricAllocationAction: action("unlink") };
         if (id.endsWith("server/rubrics.repository")) return { listBillingRubricsForAdmin: async () => rubrics, listStudentRubricAssignments: async (id) => { assert.equal(id, family.id); return records; } };
         if (id.endsWith("family-financial.repository")) return { getFamilyFinancialRecord: async () => ({ ...family, eventualChargeSchedules: schedules }) };
         if (id.endsWith("family-financial-summary")) return { buildFamilyFinancialSummary: (entries, schedules) => buildFamilyFinancialSummary(entries.map(entry => ({ ...entry, allocationsAsCredit: entry.allocationsAsCredit ?? [] })), schedules, new Date("2026-10-01T12:00:00Z")) };
@@ -377,6 +377,11 @@ test("family detail lists multiple snapshots per student and respects management
     assert.ok(ui.find((node) => node.type === "svg" && node.props["data-icon"] === "arrow-left"));
     assert.match(ui.text(), /Materiales anteriores/);
     assert.match(ui.text(), /Matrícula/);
+    assert.equal(ui.nodes().filter(node => node.type === "button" && node.props["aria-label"]?.startsWith("Ver detalle de ")).length, 2);
+    for (const trigger of ui.nodes().filter(node => node.type === "button")) {
+      const descendants = (node) => Array.isArray(node) ? node.flatMap(descendants) : !node || typeof node !== "object" ? [] : [node, ...descendants(node.props?.children)];
+      assert.equal(descendants(trigger.props.children).some(node => node.type === "button"), false, "no nested button in row or pencil");
+    }
     assert.match(ui.text(), /90\.000,00/);
     assert.match(ui.text(), /3 cuotas/);
     assert.match(ui.text(), /marzo.*2026/i);
