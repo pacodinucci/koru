@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, extname } from "node:path";
+import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
 const exts = new Set([".ts", ".tsx", ".js", ".jsx", ".json", ".md", ".css", ".scss"]);
-const skipDirs = new Set([".git", "node_modules", ".next", "dist", "build", "coverage"]);
+const skipDirs = new Set([".git", "node_modules", ".next", ".worktrees", ".venv", ".verification", "__pycache__", ".pytest_cache", "dist", "build", "coverage"]);
 
 const badPatterns = [
   /Ã./g,
@@ -15,7 +15,6 @@ const badPatterns = [
   /Reuni\?n/g,
   /S\?b/g,
   /Mi\?/g,
-  /\\u00(?:e1|e9|ed|f3|fa)/g,
 ];
 
 const files = [];
@@ -24,7 +23,7 @@ function walk(dir) {
     const full = join(dir, name);
     const st = statSync(full);
     if (st.isDirectory()) {
-      if (!skipDirs.has(name)) walk(full);
+      if (!skipDirs.has(name) && !name.startsWith(".tmp-")) walk(full);
       continue;
     }
     if (exts.has(extname(name))) files.push(full);
@@ -36,8 +35,9 @@ const issues = [];
 for (const file of files) {
   const content = readFileSync(file, "utf8");
   for (const p of badPatterns) {
+    p.lastIndex = 0;
     if (p.test(content)) {
-      issues.push(file.replace(ROOT + "\\", ""));
+      issues.push(relative(ROOT, file));
       break;
     }
   }

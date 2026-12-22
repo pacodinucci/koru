@@ -5,12 +5,12 @@ const optionalText = z.string().trim().optional().default("");
 
 export const familyStudentIdentitySchema = z.object({
   studentId: z.string().optional(),
-  firstName: requiredText("IngresÃ¡ el nombre."),
-  lastName: requiredText("IngresÃ¡ el apellido."),
-  documentType: z.string().trim().min(2, "SeleccionÃ¡ el tipo de documento.").optional().default("CURP"),
+  firstName: requiredText("Ingresá el nombre."),
+  lastName: requiredText("Ingresá el apellido."),
+  documentType: z.string().trim().min(2, "Seleccioná el tipo de documento.").optional().default("CURP"),
   documentNumber: z.string().trim().max(40).optional().default(""),
-  birthDate: z.string().min(1, "IngresÃ¡ la fecha de nacimiento."),
-  groupId: z.string().min(1, "SeleccionÃ¡ un grupo."),
+  birthDate: z.string().min(1, "Ingresá la fecha de nacimiento."),
+  groupId: z.string().min(1, "Seleccioná un grupo."),
 });
 
 export const familyStudentPersonalEditSchema = z.object({
@@ -24,10 +24,10 @@ export const familyStudentPersonalEditSchema = z.object({
 
 export const familyStudentAddressSchema = z.object({
   studentId: z.string().min(1),
-  streetAndNumber: requiredText("IngresÃ¡ la calle y el nÃºmero."),
-  neighborhood: requiredText("IngresÃ¡ el barrio o localidad."),
-  cityAndState: requiredText("IngresÃ¡ la ciudad y provincia."),
-  postalCode: z.string().trim().min(3, "IngresÃ¡ el cÃ³digo postal."),
+  streetAndNumber: requiredText("Ingresá la calle y el número."),
+  neighborhood: requiredText("Ingresá el barrio o localidad."),
+  cityAndState: requiredText("Ingresá la ciudad y provincia."),
+  postalCode: z.string().trim().min(3, "Ingresá el código postal."),
 });
 
 export const familyStudentMedicalSchema = z.object({
@@ -43,7 +43,7 @@ export const familyStudentMedicalSchema = z.object({
     context.addIssue({
       code: "custom",
       path: ["insuranceProviderAndPolicy"],
-      message: "IngresÃ¡ la instituciÃ³n y el nÃºmero de afiliaciÃ³n.",
+      message: "Ingresá la institución y el número de afiliación.",
     });
   }
 });
@@ -59,9 +59,9 @@ export type FamilyStudentMedicalInput = z.infer<typeof familyStudentMedicalSchem
 export type FamilyStudentCompletionInput = z.infer<typeof familyStudentCompletionSchema>;
 export const familyStudentResponsibleSchema = z.object({
   studentId: z.string().optional().default(""),
-  fullName: requiredText("IngresÃ¡ el nombre del responsable."),
-  relationship: requiredText("IngresÃ¡ el parentesco o vÃ­nculo."),
-  phone: z.string().trim().min(6, "IngresÃ¡ un telÃ©fono vÃ¡lido.").max(30),
+  fullName: requiredText("Ingresá el nombre del responsable."),
+  relationship: requiredText("Ingresá el parentesco o vínculo."),
+  phone: z.string().trim().min(6, "Ingresá un teléfono válido.").max(30),
   canPickup: z.boolean(),
   emergencyContact: z.boolean(),
 });
