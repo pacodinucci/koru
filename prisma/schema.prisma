@@ -6,6 +6,58 @@ datasource db {
   provider = "postgresql"
 }
 
+// Agent administration is additive and disabled until explicitly configured.
+model AgentSettings {
+  id           String  @id @default("default")
+  enabled      Boolean @default(false)
+  model        String  @default("gpt-4.1-mini") @db.VarChar(32)
+  instructions String  @default("") @db.VarChar(8000)
+  version      Int     @default(1)
+}
+
+model AgentIdentityState {
+  id                   String @id @default("default")
+  generation           Int @default(0)
+  draftVersion         Int @default(0)
+  draft                Json?
+  draftAuthorId        String?
+  draftAuthorName      String?
+  draftSavedAt         DateTime? @db.Timestamptz(3)
+  currentPublicationId String? @unique
+  currentPublication   AgentIdentityPublication? @relation(fields: [currentPublicationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model AgentIdentityPublication {
+  id         String @id
+  revision   Int @unique
+  fields     Json
+  authorId   String
+  authorName String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  currentFor AgentIdentityState?
+}
+
+model AgentKnowledge {
+  id               String @id @default(cuid())
+  version          Int    @default(1)
+  latestRevision   Int    @default(1)
+  approvedRevision Int?
+  revisions        AgentKnowledgeRevision[] @relation("KnowledgeHistory")
+  approved         AgentKnowledgeRevision? @relation("ApprovedKnowledge", fields: [id, approvedRevision], references: [knowledgeId, revision], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model AgentKnowledgeRevision {
+  knowledgeId String
+  revision    Int
+  title       String @db.VarChar(200)
+  content     String @db.VarChar(4000)
+  createdAt   DateTime @default(now())
+  knowledge   AgentKnowledge @relation("KnowledgeHistory", fields: [knowledgeId], references: [id], onDelete: Restrict)
+  approvals   AgentKnowledge[] @relation("ApprovedKnowledge")
+
+  @@id([knowledgeId, revision])
+}
+
 model User {
   id                         String                      @id
   name                       String

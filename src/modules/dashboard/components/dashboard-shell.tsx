@@ -255,6 +255,26 @@ export function DashboardShell({
               </SidebarGroupContent>
             </SidebarGroup>
           ) : null}
+          {isAdmin ? (
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      tooltip="Agente"
+                      aria-label="Agente"
+                      isActive={pathname.startsWith("/dashboard/agent")}
+                      className={sidebarMenuButtonClass}
+                      render={<Link href="/dashboard/agent" />}
+                    >
+                      <SlidersHorizontal />
+                      <span>Agente</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
           {can("students.view") ||
           can("families.view") ||
           isSuperAdmin ||
