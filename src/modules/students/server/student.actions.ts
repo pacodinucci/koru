@@ -9,6 +9,7 @@ import {
   listStudentGroups,
   listStudentsForViewer,
   updateStudentRecordStatus,
+  updateStudentGroup,
 } from "@/modules/students/server/students.repository";
 
 export async function listStudentsForAdminAction() {
@@ -26,6 +27,21 @@ export async function saveStudentAction(input: StudentFormInput) {
   const parsed = studentFormSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
   return { ok: false, error: "student_admin_flow_disabled" };
+}
+
+export async function updateStudentGroupAction(input: { studentId: string; groupId: string }) {
+  const user = await requirePermission("students.manage");
+  if (!input || typeof input.studentId !== "string" || !input.studentId.trim()
+    || typeof input.groupId !== "string" || !input.groupId.trim()) {
+    return { ok: false, error: "Seleccioná un grupo válido." };
+  }
+  const result = await updateStudentGroup(input.studentId, input.groupId, user);
+  if (result.count === 0) {
+    return { ok: false, error: "No se pudo cambiar el grupo. Verificá que el alumno y el grupo estén disponibles." };
+  }
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/family-dashboard", "layout");
+  return { ok: true };
 }
 
 export async function updateStudentRecordStatusAction(formData: FormData) {

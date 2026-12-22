@@ -26,6 +26,23 @@ test("detail shows financial snapshot, schedule and applied vs total payment to 
   assert.equal(ui.calls.length, 0);
 });
 
+test("unlink opens a separate confirmation dialog and cancel preserves the rubric detail", () => {
+  const ui = harness();
+  open(ui);
+  assert.equal(ui.nodes().filter(node => node.props?.role === "dialog").length, 1);
+  ui.button("Quitar imputación").props.onClick(); ui.render();
+  const dialogs = ui.nodes().filter(node => node.props?.role === "dialog");
+  assert.equal(dialogs.length, 2, "confirmation must open in a separate dialog");
+  assert.match(ui.text(dialogs[1]), /Confirmar quitar imputación/);
+  assert.ok(ui.form("Quitar imputación allocation"));
+  assert.equal(ui.calls.length, 0, "opening confirmation must not remove the allocation");
+  ui.button("Cancelar").props.onClick(); ui.render();
+  assert.equal(ui.nodes().filter(node => node.props?.role === "dialog").length, 1);
+  assert.equal(ui.form("Quitar imputación allocation"), undefined);
+  assert.match(ui.text(), /ABC/);
+  assert.equal(ui.calls.length, 0);
+});
+
 test("unlink confirms preserving payment, scopes identifiers, locks pending dismissal and refreshes", async () => {
   const ui = harness({ success: true, defer: true });
   open(ui);
@@ -64,6 +81,37 @@ test("voided and waiver history block rubric deletion; unsafe assignments expose
     ui.render(detail(ui, { assignment: { ...assignment, ...changes } }));
     assert.equal(ui.button("Quitar imputación"), undefined);
   }
+});
+
+test("rubric deletion opens a separate confirmation dialog and cancel keeps the detail open", () => {
+  const ui = harness(); open(ui, { allocations: [] });
+  ui.button("Eliminar rubro").props.onClick(); ui.render();
+  const dialogs = ui.nodes().filter(node => node.props?.role === "dialog");
+  assert.equal(dialogs.length, 2, "rubric deletion must use a separate confirmation dialog");
+  assert.match(ui.text(dialogs[1]), /¿Eliminar Materiales de este alumno\?/);
+  assert.equal(ui.calls.length, 0);
+  ui.button("Cancelar eliminación").props.onClick(); ui.render();
+  assert.equal(ui.nodes().filter(node => node.props?.role === "dialog").length, 1);
+  assert.equal(ui.form("Eliminar rubro del alumno"), undefined);
+  assert.ok(ui.button("Eliminar rubro"));
+  assert.equal(ui.calls.length, 0);
+});
+
+test("rubric deletion confirmation locks pending dismissal and keeps failure inside the dialog", async () => {
+  const ui = harness({ defer: true, response: "La cuenta cambió" });
+  open(ui, { allocations: [] });
+  ui.button("Eliminar rubro").props.onClick(); ui.render();
+  const submission = ui.submit("Eliminar rubro del alumno"); ui.render();
+  assert.equal(ui.button("Eliminando...").props.disabled, true);
+  assert.equal(ui.button("Cerrar"), undefined);
+  const dialogs = ui.nodes().filter(node => node.props?.role === "dialog");
+  dialogs.at(-1).props.mockChange(false); ui.render();
+  assert.equal(ui.nodes().filter(node => node.props?.role === "dialog").length, 2);
+  ui.release(); await submission;
+  const confirmation = ui.nodes().filter(node => node.props?.role === "dialog").at(-1);
+  assert.match(ui.text(confirmation), /La cuenta cambió/);
+  assert.ok(ui.form("Eliminar rubro del alumno"));
+  assert.equal(ui.calls.length, 1);
 });
 
 test("unallocated rubric deletion requires family permission and explicit confirmation", async () => {

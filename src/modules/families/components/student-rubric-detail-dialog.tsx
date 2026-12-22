@@ -71,23 +71,50 @@ function DetailDialog({ familyId, studentId, assignment, allocations, canManageF
             </> : <p>{allocation.creditType === "BALANCE_WAIVER" ? "Bonificación" : "Otro crédito"} · Sin pago asociado. Esta imputación también impide eliminar el rubro.</p>}
           </li>)}</ul> : <p>No hay imputaciones en este rubro.</p>}
         </section>
-        {selected && canManagePayments && mutable && selected.payment && selected.creditType === "PAYMENT" ? <form action={action} aria-label={`Quitar imputación ${selected.id}`} aria-busy={pending} className="space-y-3 border-t pt-3">
-          {identifiers}<input type="hidden" name="allocationId" value={selected.id} />
-          <p>¿Quitar esta imputación? El pago se conserva y no se modifican sus imputaciones a otros rubros. {selected.payment.status === "VOIDED" ? "El pago está anulado: quitar la imputación no genera crédito disponible." : "El importe liberado queda como crédito disponible para reasignar."}</p>
-          <fieldset disabled={pending} className="flex flex-wrap gap-2">
-            <Button type="submit" variant="destructive" disabled={pending}>{pending ? "Quitando..." : "Confirmar quitar imputación"}</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmation(null)}>Cancelar</Button>
-          </fieldset>
-        </form> : null}
-        {canDelete ? confirmation === "delete" ? <form action={action} aria-label="Eliminar rubro del alumno" aria-busy={pending} className="space-y-3 border-t pt-3">
-          {identifiers}<p>¿Eliminar {assignment.itemName}? Se quitarán su programación y cargos impagos. No se elimina el rubro del catálogo ni se modifican otros rubros.</p>
-          <fieldset disabled={pending} className="flex flex-wrap gap-2">
-            <Button type="submit" variant="destructive" disabled={pending}>{pending ? "Eliminando..." : "Confirmar eliminación"}</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmation(null)}>Cancelar eliminación</Button>
-          </fieldset>
-        </form> : <Button type="button" variant="destructive" disabled={pending} onClick={() => setConfirmation("delete")}>Eliminar rubro</Button> : null}
+        {selected && canManagePayments && mutable && selected.payment && selected.creditType === "PAYMENT" ? <ResponsiveDialog open onOpenChange={(next) => {
+          if (!next && !pending) setConfirmation(null);
+        }}>
+          <ResponsiveDialogContent className="font-montserrat md:max-w-lg" showCloseButton={!pending}>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>Confirmar quitar imputación</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>Se quitará la imputación de {currency(selected.amount)} a {assignment.itemName}, cuota {selected.installmentNumber ?? "sin número"}.</ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody className="space-y-4">
+              <p>El pago se conserva y no se modifican sus imputaciones a otros rubros. {selected.payment.status === "VOIDED" ? "El pago está anulado: quitar la imputación no genera crédito disponible." : "El importe liberado queda como crédito disponible para reasignar."}</p>
+              <form action={action} aria-label={`Quitar imputación ${selected.id}`} aria-busy={pending}>
+                {identifiers}<input type="hidden" name="allocationId" value={selected.id} />
+                <fieldset disabled={pending} className="flex flex-wrap gap-2">
+                  <Button type="submit" variant="destructive" disabled={pending}>{pending ? "Quitando..." : "Confirmar quitar imputación"}</Button>
+                  <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmation(null)}>Cancelar</Button>
+                </fieldset>
+              </form>
+              {state.message && !state.success ? <p role="alert" className="text-sm text-slate-700">{state.message}</p> : null}
+            </ResponsiveDialogBody>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog> : null}
+        {canDelete ? confirmation === "delete" ? <ResponsiveDialog open onOpenChange={(next) => {
+          if (!next && !pending) setConfirmation(null);
+        }}>
+          <ResponsiveDialogContent className="font-montserrat md:max-w-lg" showCloseButton={!pending}>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>Confirmar eliminación del rubro</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>¿Eliminar {assignment.itemName} de este alumno?</ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody className="space-y-4">
+              <p>Se quitarán su programación y cargos impagos. No se elimina el rubro del catálogo ni se modifican otros rubros.</p>
+              <form action={action} aria-label="Eliminar rubro del alumno" aria-busy={pending}>
+                {identifiers}
+                <fieldset disabled={pending} className="flex flex-wrap gap-2">
+                  <Button type="submit" variant="destructive" disabled={pending}>{pending ? "Eliminando..." : "Confirmar eliminación"}</Button>
+                  <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmation(null)}>Cancelar eliminación</Button>
+                </fieldset>
+              </form>
+              {state.message && !state.success ? <p role="alert" className="text-sm text-slate-700">{state.message}</p> : null}
+            </ResponsiveDialogBody>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog> : <Button type="button" variant="destructive" disabled={pending} onClick={() => setConfirmation("delete")}>Eliminar rubro</Button> : null}
         {allocations.length ? <p className="text-xs text-slate-600">Para eliminar el rubro no debe quedar ninguna imputación, incluso de pagos anulados o bonificaciones.</p> : null}
-        {state.message ? <p role={state.success ? "status" : "alert"} className="text-sm text-slate-700">{state.message}</p> : null}
+        {state.message && !selected && confirmation !== "delete" ? <p role={state.success ? "status" : "alert"} className="text-sm text-slate-700">{state.message}</p> : null}
       </ResponsiveDialogBody>
     </ResponsiveDialogContent>
   </ResponsiveDialog>;

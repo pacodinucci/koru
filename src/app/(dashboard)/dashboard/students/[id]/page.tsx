@@ -11,7 +11,8 @@ import { DashboardShell } from "@/modules/dashboard/components/dashboard-shell";
 import { discoverPagesGroupRoutes } from "@/modules/dashboard/server/cms-pages.repository";
 import { updateStudentRecordStatusAction } from "@/modules/students/server/student.actions";
 import { StudentRecordChangesDialog } from "@/modules/students/components/student-record-changes-dialog";
-import { getStudentRecordForViewer, listStudentReportsForViewer } from "@/modules/students/server/students.repository";
+import { StudentGroupDialog } from "@/modules/students/components/student-group-dialog";
+import { getStudentRecordForViewer, listStudentReportsForViewer, listStudentGroups } from "@/modules/students/server/students.repository";
 import { admissionQuestionnaireSections, readQuestionnaireAnswers } from "@/modules/family-dashboard/lib/admission-questionnaire";
 import { CreateStudentReportDialog } from "@/modules/teachers/components/create-student-report-dialog";
 import { TeacherReportsTable } from "@/modules/teachers/components/teacher-reports-table";
@@ -31,11 +32,13 @@ function Value({ label, value }: { label: string; value?: string | null }) {
 export default async function DashboardStudentRecordPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("students.view");
   const { id } = await params;
+  const canManageGroup = user.permissionKeys.includes("students.manage");
   const [student, cmsPages] = await Promise.all([
     getStudentRecordForViewer(id, user),
     discoverPagesGroupRoutes(),
   ]);
   if (!student) notFound();
+  const groups = canManageGroup ? await listStudentGroups(user) : [];
 
   let reportsAvailable = true;
   let reports: Awaited<ReturnType<typeof listStudentReportsForViewer>> = [];
@@ -79,7 +82,18 @@ export default async function DashboardStudentRecordPage({ params }: { params: P
         </div>
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
-            <CardTitle>{student.firstName} {student.lastName}</CardTitle>
+            <div className="min-w-0 space-y-1">
+              <CardTitle>{student.firstName} {student.lastName}</CardTitle>
+              <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                <span className="break-words">Grupo: {student.group.name}</span>
+                {canManageGroup ? <StudentGroupDialog
+                  studentId={student.id}
+                  studentName={`${student.firstName} ${student.lastName}`}
+                  currentGroupId={student.group.id}
+                  groups={groups}
+                /> : null}
+              </div>
+            </div>
             <Badge variant={student.recordStatus === "NEEDS_CHANGES" ? "destructive" : "secondary"}>{statusLabels[student.recordStatus]}</Badge>
           </CardHeader>
           <CardContent>

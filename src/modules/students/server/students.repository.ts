@@ -139,6 +139,23 @@ export async function updateStudentRecordStatus(
     data: { recordStatus },
   });
 }
+export async function updateStudentGroup(
+  studentId: string,
+  groupId: string,
+  viewer: StudentViewer,
+) {
+  const group = await prisma.studentGroup.findFirst({
+    where: { id: groupId, ...studentGroupWhereForViewer(viewer) },
+    select: { id: true },
+  });
+  if (!group) return { count: 0 };
+
+  return prisma.student.updateMany({
+    where: { id: studentId, ...studentWhereForViewer(viewer) },
+    data: { groupId: group.id },
+  });
+}
+
 export async function saveStudentForAdmin(
   input: StudentFormInput,
   invitedById: string,
