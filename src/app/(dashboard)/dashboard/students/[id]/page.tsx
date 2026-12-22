@@ -102,7 +102,7 @@ export default async function DashboardStudentRecordPage({ params }: { params: P
               <AccordionTrigger>Datos personales</AccordionTrigger>
               <AccordionContent><dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Value label="Documento" value={[student.documentType, student.documentNumber].filter(Boolean).join(" ")} />
-              <Value label="Fecha de nacimiento" value={student.birthDate.toLocaleDateString("es-AR")} />
+              <Value label="Fecha de nacimiento" value={student.birthDate?.toLocaleDateString("es-AR") ?? "Sin datos"} />
               <Value label="Grupo" value={student.group.name} />
               <Value label="Última actualización" value={student.updatedAt.toLocaleString("es-AR")} />
               </dl></AccordionContent>
@@ -142,7 +142,7 @@ export default async function DashboardStudentRecordPage({ params }: { params: P
               <p className="text-xs text-muted-foreground">Información sensible para acompañamiento pedagógico interno. Enviado el {questionnaire.submittedAt.toLocaleDateString("es-AR")}.</p>
               <section><h3 className="mb-3 font-semibold">Información general</h3><dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Value label="Nombre completo" value={`${student.firstName} ${student.lastName}`} />
-                <Value label="Fecha de nacimiento" value={student.birthDate.toLocaleDateString("es-AR")} />
+                <Value label="Fecha de nacimiento" value={student.birthDate?.toLocaleDateString("es-AR") ?? "Sin datos"} />
                 <Value label="Dirección" value={[student.family?.streetAndNumber, student.family?.neighborhood, student.family?.cityAndState].filter(Boolean).join(", ")} />
                 <Value label="Teléfono de contacto" value={guardian?.phone} />
                 <Value label="Correos de madre, padre o tutores" value={student.guardians.map((item) => item.email).join(", ")} />

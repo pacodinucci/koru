@@ -54,7 +54,7 @@ export function harness({ rubrics = [rubric, inactive], records = assignments, s
   const action = (name) => async (previousState, data) => {
     calls.push({ name, previousState, fields: Object.fromEntries(data) });
     if (defer) await new Promise((resolve) => { release = resolve; });
-    return name === "assign" || name === "unlink" ? { message: response, success } : { message: response };
+    return ["assign", "unlink", "createStudent"].includes(name) ? { message: response, success } : { message: response };
   };
   const pass = ({ children }) => React.createElement("div", null, children);
   function load(path) {
@@ -89,6 +89,8 @@ export function harness({ rubrics = [rubric, inactive], records = assignments, s
           ResponsiveDialogContent: ({ mockOpen, mockChange, showCloseButton = true, children, ...props }) => mockOpen ? React.createElement("div", { ...props, role: "dialog", mockChange }, children, showCloseButton ? React.createElement("button", { type: "button", "aria-label": "Cerrar", onClick: () => mockChange(false) }, "Cerrar") : null) : null,
           ResponsiveDialogHeader: pass, ResponsiveDialogBody: pass, ResponsiveDialogTitle: pass, ResponsiveDialogDescription: pass,
         };
+        if (id === "@/lib/prisma") return { prisma: { studentGroup: { findMany: async () => [{ id: "group", name: "Sala" }] } } };
+        if (id.endsWith("server/family-students.actions")) return { createFamilyStudentAction: action("createStudent") };
         if (id.endsWith("server/families.actions")) return { assignPlanToStudentAction: action("legacy") };
         if (id.endsWith("server/families.repository")) return { listPlansForAdmin: async () => [] };
         if (id.endsWith("lib/annual-plan")) return { BILLING_MONTHS: ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"] };
@@ -161,6 +163,52 @@ export function harness({ rubrics = [rubric, inactive], records = assignments, s
   return api;
 }
 const component = (ui, file, name, props) => React.createElement(ui.load(file)[name], props);
+
+test("family student creation is manager-only and uses a two-field responsive dialog", async () => {
+  for (const canManageFamily of [false, true]) {
+    const ui = harness();
+    ui.render(await ui.load("views/dashboard-family-detail-view").DashboardFamilyDetailView({ familyId: "family", canManageFamily, canManagePayments: false, canWaive: false }));
+    assert.equal(Boolean(ui.button("Agregar alumno")), canManageFamily);
+    if (!canManageFamily) continue;
+    assert.equal(ui.form("Agregar alumno"), undefined);
+    ui.button("Agregar alumno").props.onClick(); ui.render();
+    assert.ok(ui.find(node => node.props.role === "dialog"));
+    const fields = ui.nodes().filter(node => ["input", "select"].includes(node.type) && node.props.type !== "hidden");
+    assert.deepEqual(fields.map(node => node.props.name), ["name", "groupId"]);
+    assert.ok(fields.every(node => node.props.required));
+    await ui.submit("Agregar alumno", { name: "Ana", groupId: "group" });
+    assert.deepEqual(ui.calls[0].fields, { familyId: "family", name: "Ana", groupId: "group" });
+    assert.equal(ui.calls[0].name, "createStudent");
+    assert.match(ui.text(ui.find(node => node.props.role === "alert")), /Respuesta del servidor/);
+  }
+});
+
+test("successful student creation closes, refreshes and reopens a fresh form", async () => {
+  const ui = harness({ success: true });
+  ui.render(component(ui, "components/family-student-create-dialog", "FamilyStudentCreateDialog", { familyId: "family", groups: [{ id: "group", name: "Sala" }] }));
+  ui.button("Agregar alumno").props.onClick(); ui.render();
+  await ui.submit("Agregar alumno", { name: "Ana", groupId: "group" });
+  assert.equal(ui.form("Agregar alumno"), undefined);
+  assert.equal(ui.calls.filter(call => call.name === "refresh").length, 1);
+  ui.button("Agregar alumno").props.onClick(); ui.render();
+  assert.ok(ui.form("Agregar alumno"));
+  assert.equal(ui.find(node => node.props.role === "alert"), undefined);
+  assert.equal(ui.find(node => node.type === "input" && node.props.name === "name").props.defaultValue, "");
+  ui.button("Cancelar").props.onClick(); ui.render();
+  assert.equal(ui.form("Agregar alumno"), undefined);
+});
+
+test("student creation blocks submission without groups or during an in-flight request", async () => {
+  for (const props of [{ groups: [] }, { groups: [{ id: "group", name: "Sala" }], pending: true }]) {
+    const ui = harness({ pending: props.pending });
+    ui.render(component(ui, "components/family-student-create-dialog", "FamilyStudentCreateDialog", { familyId: "family", groups: props.groups }));
+    ui.button("Agregar alumno").props.onClick(); ui.render();
+    assert.equal(ui.find(node => node.type === "button" && node.props.type === "submit").props.disabled, true);
+    assert.equal(ui.calls.length, 0);
+    if (props.pending) assert.equal(ui.find(node => node.props["aria-label"] === "Cerrar"), undefined);
+    else assert.match(ui.text(), /No hay grupos activos/);
+  }
+});
 
 test("successful assignment closes the dialog and reopens a fresh form for another rubric", async () => {
   const ui = harness({ success: true });

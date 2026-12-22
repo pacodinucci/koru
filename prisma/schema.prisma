@@ -1027,7 +1027,7 @@ model Student {
   documentType      String?
   documentNumber    String?
   identityKey       String?
-  birthDate         DateTime
+  birthDate         DateTime?
   groupId           String
   group             StudentGroup           @relation(fields: [groupId], references: [id], onDelete: Restrict)
   familyId          String?

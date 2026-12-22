@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { prisma } from "@/lib/prisma";
+import { FamilyStudentCreateDialog } from "@/modules/families/components/family-student-create-dialog";
 import { FamilyAdminActionsMenu } from "@/modules/families/components/family-admin-actions-menu";
 import { FamilyFinancialCard } from "@/modules/families/components/family-financial-card";
 import { FamilyResponsiblesList } from "@/modules/families/components/family-responsibles-list";
@@ -21,10 +23,11 @@ function currency(value: string | number) {
 }
 
 export async function DashboardFamilyDetailView({ familyId, canManageFamily, canManagePayments, canWaive }: { familyId: string; canManageFamily: boolean; canManagePayments: boolean; canWaive: boolean }) {
-  const [family, rubrics, assignments] = await Promise.all([
+  const [family, rubrics, assignments, groups] = await Promise.all([
     getFamilyFinancialRecord(familyId).catch(() => null),
     listBillingRubricsForAdmin(),
     listStudentRubricAssignments(familyId),
+    canManageFamily ? prisma.studentGroup.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }) : Promise.resolve([]),
   ]);
   const rubricOptions = rubrics.map((rubric) => ({ id: rubric.id, name: rubric.name, amount: rubric.amount.toString(), isActive: rubric.isActive }));
   if (!family) notFound();
@@ -70,14 +73,17 @@ export async function DashboardFamilyDetailView({ familyId, canManageFamily, can
       <Card><CardHeader><CardTitle>Responsables</CardTitle></CardHeader><CardContent><FamilyResponsiblesList responsibles={responsibles} /></CardContent></Card>
     </div>
     <Card>
-      <CardHeader><CardTitle>Hij@s · Rubros por alumno</CardTitle></CardHeader>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle>Hij@s · Rubros por alumno</CardTitle>
+        {canManageFamily ? <FamilyStudentCreateDialog familyId={family.id} groups={groups} /> : null}
+      </CardHeader>
       <CardContent className="space-y-4">
         {family.students.length ? <Accordion multiple defaultValue={family.students.map(student => student.id)} className="gap-4 [&_[data-slot=accordion-content]]:[--radix-accordion-content-height:var(--accordion-panel-height)] motion-reduce:[&_[data-slot=accordion-content]]:animate-none">{family.students.map((student) => {
           const studentAssignments = assignments.filter((assignment) => assignment.studentId === student.id);
           return (
             <AccordionItem key={student.id} value={student.id} render={<section />} aria-label={`Rubros de ${student.firstName} ${student.lastName}`} className="rounded-lg border border-slate-200 p-3">
               <div className="flex items-center justify-between gap-3">
-                <Link href={`/dashboard/students/${student.id}`} className="font-medium text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{student.lastName}, {student.firstName}</Link>
+                <Link href={`/dashboard/students/${student.id}`} className="font-medium text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{student.lastName ? `${student.lastName}, ${student.firstName}` : student.firstName}</Link>
                 <AccordionTrigger aria-label={`Mostrar u ocultar rubros de ${student.firstName} ${student.lastName}`} className="items-center gap-3 py-1 text-slate-600 hover:no-underline">
                   <span>{student.group.name}</span>
                 </AccordionTrigger>

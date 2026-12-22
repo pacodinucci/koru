@@ -38,7 +38,7 @@ export default async function FamilyDashboardPage({
     lastName: student.lastName,
     documentType: student.documentType,
     documentNumber: student.documentNumber,
-    birthDate: student.birthDate.toISOString(),
+    birthDate: student.birthDate?.toISOString() ?? null,
     groupId: student.groupId,
     recordStatus: student.recordStatus,
     recordStep: student.recordStep,

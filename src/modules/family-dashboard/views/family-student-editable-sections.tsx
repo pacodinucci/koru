@@ -21,7 +21,7 @@ type PersonalDetails = {
   studentId: string;
   documentType: string | null;
   documentNumber: string | null;
-  birthDate: string;
+  birthDate: string | null;
   groupId: string;
   groupName: string;
   primaryGuardianName: string | null;
@@ -81,7 +81,7 @@ function personalForm(details: PersonalDetails) {
   return {
     documentType: details.documentType ?? "CURP",
     documentNumber: details.documentNumber ?? "",
-    birthDate: details.birthDate.slice(0, 10),
+    birthDate: details.birthDate?.slice(0, 10) ?? "",
     groupId: details.groupId,
     primaryGuardianName: details.primaryGuardianName ?? "",
   };
@@ -128,7 +128,7 @@ export function FamilyStudentPersonalSection({ details, groups }: { details: Per
           <Input className={underlineInput} value={form.documentType} onChange={(event) => update("documentType", event.target.value)} maxLength={40} aria-label="Tipo de documento" placeholder="Tipo de documento" />
         </div>
       </Field>
-      <Field label="Fecha de nacimiento" id={`${prefix}-birth-date`} value={new Date(details.birthDate).toLocaleDateString("es-AR")} editing={editing}>
+      <Field label="Fecha de nacimiento" id={`${prefix}-birth-date`} value={details.birthDate ? new Date(details.birthDate).toLocaleDateString("es-AR") : "Sin datos"} editing={editing}>
         <Input id={`${prefix}-birth-date`} type="date" className={underlineInput} value={form.birthDate} onChange={(event) => update("birthDate", event.target.value)} required />
       </Field>
       <Field label="Grupo" id={`${prefix}-group`} value={details.groupName} editing={editing}>

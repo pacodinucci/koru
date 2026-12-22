@@ -40,7 +40,7 @@ export default async function FamilyAdmissionQuestionnaireStudentPage({ params }
           <CardContent className="space-y-2 text-sm">
             <p className="text-muted-foreground">El domicilio se actualiza desde Tu perfil, en el inicio de la familia.</p>
             <p><strong>Nombre completo:</strong> {student.firstName} {student.lastName}</p>
-            <p><strong>Fecha de nacimiento:</strong> {student.birthDate.toLocaleDateString("es-AR")}</p>
+            <p><strong>Fecha de nacimiento:</strong> {student.birthDate?.toLocaleDateString("es-AR") ?? "Sin datos"}</p>
             <p><strong>Dirección:</strong> {[student.family?.streetAndNumber, student.family?.neighborhood, student.family?.cityAndState].filter(Boolean).join(", ") || "No informada"}</p>
             <p><strong>Teléfono de contacto:</strong> {student.guardians[0]?.phone || "No informado"}</p>
             <p><strong>Correos de madre, padre o tutores:</strong> {student.guardians.map((guardian) => guardian.email).join(", ") || "No informados"}</p>

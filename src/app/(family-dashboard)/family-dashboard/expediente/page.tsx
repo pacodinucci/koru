@@ -50,7 +50,7 @@ export default async function FamilyStudentRecordPage() {
                         studentId: student.id,
                         documentType: student.documentType,
                         documentNumber: student.documentNumber,
-                        birthDate: student.birthDate.toISOString(),
+                        birthDate: student.birthDate?.toISOString() ?? null,
                         groupId: student.groupId,
                         groupName: student.group.name,
                         primaryGuardianName: guardian?.fullName ?? null,

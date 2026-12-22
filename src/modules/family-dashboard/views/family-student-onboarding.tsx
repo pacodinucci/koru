@@ -27,7 +27,7 @@ export type FamilyStudentRecordItem = {
   lastName: string;
   documentType: string | null;
   documentNumber: string | null;
-  birthDate: string;
+  birthDate: string | null;
   groupId: string;
   recordStatus: "DRAFT" | "SUBMITTED" | "REVIEWED" | "NEEDS_CHANGES";
   recordStep: number;
@@ -140,7 +140,7 @@ function formFromStudent(student: FamilyStudentRecordItem, userName: string, fam
     lastName: student.lastName,
     documentType: student.documentType ?? "CURP",
     documentNumber: student.documentNumber ?? "",
-    birthDate: student.birthDate.slice(0, 10),
+    birthDate: student.birthDate?.slice(0, 10) ?? "",
     groupId: student.groupId,
     streetAndNumber: student.address?.streetAndNumber ?? "",
     neighborhood: student.address?.neighborhood ?? "",

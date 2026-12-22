@@ -6,7 +6,7 @@ export type AdmissionSource = {
   answers: unknown;
 };
 
-export type AdmissionStudent = { firstName: string; lastName: string; birthDate: Date };
+export type AdmissionStudent = { firstName: string; lastName: string; birthDate: Date | null };
 
 function stringAnswers(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -19,6 +19,7 @@ function normalizedName(value: string) {
 
 /** A household link alone is not evidence that the inquiry describes this child. */
 export function matchesAdmissionStudent(origin: AdmissionSource, student: AdmissionStudent) {
+  if (!student.birthDate) return false;
   const answers = stringAnswers(origin.answers);
   return normalizedName(origin.childName) === normalizedName(`${student.firstName} ${student.lastName}`)
     && answers.birthDate === student.birthDate.toISOString().slice(0, 10);

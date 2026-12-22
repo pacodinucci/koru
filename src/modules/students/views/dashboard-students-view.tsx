@@ -18,7 +18,7 @@ export async function DashboardStudentsView({ user }: { user: AuthenticatedUser 
         id: student.id,
         firstName: student.firstName,
         lastName: student.lastName,
-        birthDate: student.birthDate.toISOString(),
+        birthDate: student.birthDate?.toISOString() ?? null,
         groupId: student.groupId,
         status: student.status,
         recordStatus: student.recordStatus,

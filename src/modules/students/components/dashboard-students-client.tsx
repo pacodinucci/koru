@@ -72,7 +72,7 @@ type Student = {
   id: string;
   firstName: string;
   lastName: string;
-  birthDate: string;
+  birthDate: string | null;
   groupId: string;
   status: StudentStatus;
   recordStatus: "DRAFT" | "SUBMITTED" | "REVIEWED" | "NEEDS_CHANGES";
@@ -160,7 +160,8 @@ const emptyValues: StudentFormInput = {
   ],
 };
 
-function calculateAge(birthDate: string) {
+function calculateAge(birthDate: string | null) {
+  if (!birthDate) return "—";
   const normalizedBirthDate = birthDate.slice(0, 10);
   const birth = new Date(`${normalizedBirthDate}T00:00:00`);
   if (Number.isNaN(birth.getTime())) {
@@ -175,8 +176,8 @@ function calculateAge(birthDate: string) {
   return `${age} años`;
 }
 
-function dateForInput(value: string) {
-  return value.slice(0, 10);
+function dateForInput(value: string | null) {
+  return value?.slice(0, 10) ?? "";
 }
 
 function getMatchingFamilyUsers(
