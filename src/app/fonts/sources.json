@@ -1,0 +1,66 @@
+[
+  {
+    "file": "geist-latin-wght-normal.woff2",
+    "package": "@fontsource-variable/geist",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource-variable/geist/-/geist-6.0.2.tgz",
+    "sha256": "3e202996e48d06daec2a1e70414902897107df770d6330c4c599190fa3fa9831",
+    "license": "geist-LICENSE.txt"
+  },
+  {
+    "file": "geist-mono-latin-wght-normal.woff2",
+    "package": "@fontsource-variable/geist-mono",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource-variable/geist-mono/-/geist-mono-6.0.2.tgz",
+    "sha256": "a61e6c81744ffbabae3b0fffca3e2369e6512c91ec9dcb762e4c24bd7ee53999",
+    "license": "geist-mono-LICENSE.txt"
+  },
+  {
+    "file": "montserrat-latin-wght-normal.woff2",
+    "package": "@fontsource-variable/montserrat",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource-variable/montserrat/-/montserrat-6.0.2.tgz",
+    "sha256": "defd0e9855688499a01d8e6f849c74715eeb9ccb014325eb9f0b4fb93afe936a",
+    "license": "montserrat-LICENSE.txt"
+  },
+  {
+    "file": "nunito-latin-wght-normal.woff2",
+    "package": "@fontsource-variable/nunito",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource-variable/nunito/-/nunito-6.0.2.tgz",
+    "sha256": "392ceb65b76c2fb3b67c410d5944b2c95d2feec1bebc18ca5d6c8600b66b1789",
+    "license": "nunito-LICENSE.txt"
+  },
+  {
+    "file": "roboto-condensed-latin-wght-normal.woff2",
+    "package": "@fontsource-variable/roboto-condensed",
+    "version": "6.0.1",
+    "archive": "https://registry.npmjs.org/@fontsource-variable/roboto-condensed/-/roboto-condensed-6.0.1.tgz",
+    "sha256": "fc3a0ed13e16be1ae73919772867344918ab57213541d6528c34ebd598d79b2e",
+    "license": "roboto-condensed-LICENSE.txt"
+  },
+  {
+    "file": "lato-latin-400-normal.woff2",
+    "package": "@fontsource/lato",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource/lato/-/lato-6.0.2.tgz",
+    "sha256": "c03fbf856d70a827ab1e3664a9c8a2630e6d83504993f1ee800a934b8b03943c",
+    "license": "lato-LICENSE.txt"
+  },
+  {
+    "file": "lato-latin-700-normal.woff2",
+    "package": "@fontsource/lato",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource/lato/-/lato-6.0.2.tgz",
+    "sha256": "741ec5a646f29e7672933653a3fe82a444df9b270e0419c980583cd647139fde",
+    "license": "lato-LICENSE.txt"
+  },
+  {
+    "file": "indie-flower-latin-400-normal.woff2",
+    "package": "@fontsource/indie-flower",
+    "version": "6.0.2",
+    "archive": "https://registry.npmjs.org/@fontsource/indie-flower/-/indie-flower-6.0.2.tgz",
+    "sha256": "2e815bf880087fac6add6e6234f9789361586ca03be6263efc578ad1cead9b0c",
+    "license": "indie-flower-LICENSE.txt"
+  }
+]
