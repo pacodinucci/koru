@@ -1,6 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { InboxPayloadError, prepareWhatsappInbox } from './inbox.ts';
+import type { InboxStore } from './inbox.ts';
 
-type Configuration = { verifyToken?: string; appSecret?: string };
+type Configuration = { verifyToken?: string; appSecret?: string; businessAccountId?: string; phoneNumberId?: string };
 const MAX_BODY_BYTES = 1024 * 1024;
 
 function reply(text: string, status: number) {
@@ -16,7 +18,7 @@ function sameToken(actual: string, expected: string) {
 }
 
 // No payloads, phone numbers, credentials or signatures are logged here.
-export function createWhatsappWebhookHandlers(readConfiguration: () => Configuration) {
+export function createWhatsappWebhookHandlers(readConfiguration: () => Configuration, persist?: InboxStore) {
   return {
     async GET(request: Request): Promise<Response> {
       const { verifyToken } = readConfiguration();
@@ -31,7 +33,7 @@ export function createWhatsappWebhookHandlers(readConfiguration: () => Configura
     },
 
     async POST(request: Request): Promise<Response> {
-      const { appSecret } = readConfiguration();
+      const { appSecret, businessAccountId, phoneNumberId } = readConfiguration();
       if (!appSecret?.trim()) return reply('Webhook is not configured', 503);
       const signature = request.headers.get('x-hub-signature-256') ?? '';
       if (!/^sha256=[a-fA-F0-9]{64}$/.test(signature)) return reply('Invalid signature', 401);
@@ -64,8 +66,9 @@ export function createWhatsappWebhookHandlers(readConfiguration: () => Configura
       const expected = createHmac('sha256', appSecret).update(rawBody).digest();
       if (!timingSafeEqual(expected, Buffer.from(signature.slice(7), 'hex'))) return reply('Invalid signature', 401);
 
+      let payload: unknown;
       try {
-        const payload: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody));
+        payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody));
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)
           || !('object' in payload) || payload.object !== 'whatsapp_business_account'
           || !('entry' in payload) || !Array.isArray(payload.entry)) return reply('Invalid payload', 400);
@@ -73,9 +76,22 @@ export function createWhatsappWebhookHandlers(readConfiguration: () => Configura
         return reply('Invalid payload', 400);
       }
 
-      // Do not acknowledge delivery until a durable inbox/queue is connected.
-      // This initial endpoint verifies authenticity only; Meta may retry 503s.
-      return reply('Event processing is not configured', 503);
+      if (!persist) return reply('Event processing is not configured', 503);
+      if (!businessAccountId?.trim() || !phoneNumberId?.trim()) return reply('Webhook is not configured', 503);
+      let batch;
+      try {
+        batch = prepareWhatsappInbox(payload, { businessAccountId, phoneNumberId });
+      } catch (error) {
+        if (error instanceof InboxPayloadError) return reply(error.message, error.status);
+        return reply('Invalid payload', 400);
+      }
+      try {
+        await persist(batch);
+      } catch {
+        // Never expose DB errors or acknowledge events that did not commit.
+        return reply('Event storage unavailable', 503);
+      }
+      return reply('EVENT_RECEIVED', 200);
     },
   };
 }

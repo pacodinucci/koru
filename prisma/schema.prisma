@@ -6,6 +6,33 @@ datasource db {
   provider = "postgresql"
 }
 
+// Authenticated deliveries are retained once; event locators allow future processing.
+model WhatsappWebhookDelivery {
+  id         String   @id @db.Char(64)
+  payload    Json
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+  events     WhatsappInboxEvent[]
+}
+
+model WhatsappInboxEvent {
+  id                String   @id @default(cuid())
+  eventKey          String   @unique @db.Char(64)
+  deliveryId        String   @db.Char(64)
+  delivery          WhatsappWebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  businessAccountId String   @db.VarChar(256)
+  phoneNumberId     String   @db.VarChar(256)
+  kind              String   @db.VarChar(16)
+  externalId        String?  @db.VarChar(256)
+  entryIndex        Int
+  changeIndex       Int
+  itemIndex         Int?
+  state             String   @default("PENDING") @db.VarChar(16)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([state, createdAt])
+  @@index([businessAccountId, phoneNumberId, externalId])
+}
+
 // Agent administration is additive and disabled until explicitly configured.
 model AgentSettings {
   id           String  @id @default("default")

@@ -68,11 +68,14 @@ test('Next route forwards requests and responses, uses Node and reads server sec
   const calls = [];
   let configuration;
   const response = new Response('synthetic');
+  const persist = async () => {};
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
-    module: loadedModule, exports: loadedModule.exports, process: { env: { WHATSAPP_VERIFY_TOKEN: config.verifyToken, META_APP_SECRET: config.appSecret } },
+    module: loadedModule, exports: loadedModule.exports, process: { env: { WHATSAPP_VERIFY_TOKEN: config.verifyToken, META_APP_SECRET: config.appSecret, WHATSAPP_BUSINESS_ACCOUNT_ID: 'synthetic-waba', WHATSAPP_PHONE_NUMBER_ID: 'synthetic-phone' } },
     require(id) {
+      if (id === '@/modules/whatsapp/server') return { persistWhatsappInbox: persist };
       assert.equal(id, '@/modules/whatsapp/webhook');
-      return { createWhatsappWebhookHandlers(readConfig) {
+      return { createWhatsappWebhookHandlers(readConfig, store) {
+        assert.equal(store, persist);
         configuration = readConfig();
         return { GET(request) { calls.push(request); return response; }, POST(request) { calls.push(request); return response; } };
       } };
@@ -80,6 +83,8 @@ test('Next route forwards requests and responses, uses Node and reads server sec
   });
   assert.equal(configuration.verifyToken, config.verifyToken);
   assert.equal(configuration.appSecret, config.appSecret);
+  assert.equal(configuration.businessAccountId, 'synthetic-waba');
+  assert.equal(configuration.phoneNumberId, 'synthetic-phone');
   const request = new Request(url);
   assert.equal(await loadedModule.exports.GET(request), response);
   assert.equal(await loadedModule.exports.POST(request), response);
