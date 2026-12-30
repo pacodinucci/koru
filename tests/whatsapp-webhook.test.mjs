@@ -72,6 +72,8 @@ test('Next route forwards requests and responses, uses Node and reads server sec
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
     module: loadedModule, exports: loadedModule.exports, process: { env: { WHATSAPP_VERIFY_TOKEN: config.verifyToken, META_APP_SECRET: config.appSecret, WHATSAPP_BUSINESS_ACCOUNT_ID: 'synthetic-waba', WHATSAPP_PHONE_NUMBER_ID: 'synthetic-phone' } },
     require(id) {
+      if (id === 'next/server') return { after() {} };
+      if (id === '@/modules/whatsapp/processing-server') return { drainWhatsappInbox: async () => 0 };
       if (id === '@/modules/whatsapp/server') return { persistWhatsappInbox: persist };
       assert.equal(id, '@/modules/whatsapp/webhook');
       return { createWhatsappWebhookHandlers(readConfig, store) {
